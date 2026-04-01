@@ -1,0 +1,12 @@
+{
+  "name": "finger-binary-battle",
+  "version": "1.0.0",
+  "description": "Multiplayer finger binary quiz - decimal to binary speed battle",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

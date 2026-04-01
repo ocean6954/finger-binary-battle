@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>指バイナリバトル</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, system-ui, sans-serif;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 32px 20px;
+  text-align: center;
+  color: #222;
+  background: #fafafa;
+}
+
+h1 { font-size: 1.2rem; font-weight: 600; margin-bottom: 8px; letter-spacing: 0.02em; }
+.subtitle { font-size: 0.75rem; color: #aaa; margin-bottom: 28px; }
+
+/* Screens */
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* Join Screen */
+.join-form { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 24px; }
+.join-form input {
+  padding: 10px 14px;
+  border: 1.5px solid #ddd;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  outline: none;
+  width: 180px;
+  transition: border-color 0.15s;
+}
+.join-form input:focus { border-color: #222; }
+
+/* Buttons */
+.btn {
+  padding: 10px 22px;
+  border: none;
+  border-radius: 6px;
+  background: #222;
+  color: #fff;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn:hover { background: #444; }
+.btn:disabled { background: #ccc; cursor: default; }
+.btn-outline {
+  background: transparent;
+  color: #222;
+  border: 1.5px solid #ddd;
+}
+.btn-outline:hover { background: #f0f0f0; }
+
+/* Lobby */
+.player-list { list-style: none; margin: 20px 0; }
+.player-list li {
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  color: #555;
+}
+.player-list li .host-badge {
+  font-size: 0.7rem;
+  color: #aaa;
+  margin-left: 6px;
+}
+.lobby-info { font-size: 0.78rem; color: #aaa; margin-bottom: 16px; }
+
+/* Countdown */
+.countdown-num {
+  font-size: 4rem;
+  font-weight: 700;
+  color: #222;
+  font-family: 'SF Mono', 'Menlo', monospace;
+}
+
+/* Game */
+.round-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  font-size: 0.82rem;
+  color: #888;
+}
+
+.question-number {
+  font-size: 4.5rem;
+  font-weight: 700;
+  font-family: 'SF Mono', 'Menlo', monospace;
+  color: #222;
+  margin: 20px 0 28px;
+  letter-spacing: 0.05em;
+}
+
+/* Timer bar */
+.timer-bar-wrap {
+  height: 4px;
+  background: #eee;
+  border-radius: 2px;
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+.timer-bar {
+  height: 100%;
+  background: #222;
+  border-radius: 2px;
+  transition: width 0.3s linear;
+}
+.timer-bar.warn { background: #dc2626; }
+
+/* Bit Boxes */
+.bits-container {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  flex-wrap: nowrap;
+}
+.bits-container .hand-gap { width: 12px; flex-shrink: 0; }
+
+.bit-box {
+  width: 56px;
+  padding: 8px 0;
+  border: 1.5px solid #ddd;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.1s;
+  user-select: none;
+  background: #fff;
+  flex-shrink: 0;
+}
+.bit-box.on {
+  background: #222;
+  border-color: #222;
+  color: #fff;
+}
+.bit-box.disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.bit-value { font-size: 0.65rem; color: #aaa; }
+.bit-box.on .bit-value { color: #999; }
+.bit-key { font-size: 0.85rem; font-weight: 600; margin: 2px 0; }
+.bit-state { font-family: 'SF Mono', 'Menlo', monospace; font-size: 0.9rem; font-weight: 600; }
+
+.submit-hint { font-size: 0.72rem; color: #bbb; margin-bottom: 16px; }
+
+/* Feedback */
+.feedback {
+  min-height: 40px;
+  margin: 12px 0;
+  font-size: 0.9rem;
+}
+.feedback .ok { color: #16a34a; }
+.feedback .ng { color: #dc2626; }
+.feedback .timeout { color: #dc2626; }
+
+/* Scoreboard */
+.scoreboard {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eee;
+}
+.scoreboard-title { font-size: 0.72rem; color: #aaa; margin-bottom: 8px; letter-spacing: 0.08em; }
+.score-list { list-style: none; }
+.score-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 24px;
+  font-size: 0.82rem;
+  color: #666;
+}
+.score-list li .pts { font-family: 'SF Mono', 'Menlo', monospace; font-weight: 600; color: #222; }
+.score-list li.winner { color: #16a34a; }
+.score-list li.winner .pts { color: #16a34a; }
+
+/* Results */
+.podium { margin: 24px 0; }
+.podium-item { padding: 10px 0; font-size: 1rem; }
+.podium-item .rank { font-size: 1.2rem; margin-right: 8px; }
+.podium-item .name { font-weight: 600; }
+.podium-item .score { font-family: 'SF Mono', 'Menlo', monospace; color: #888; margin-left: 8px; }
+
+.round-history { margin: 20px 0; text-align: left; max-width: 400px; margin-left: auto; margin-right: auto; }
+.round-history-title { font-size: 0.72rem; color: #aaa; margin-bottom: 8px; }
+.round-history-item { font-size: 0.78rem; color: #888; padding: 3px 0; font-family: 'SF Mono', 'Menlo', monospace; }
+
+/* Error toast */
+.error-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  display: none;
+  z-index: 100;
+}
+
+/* Connection status */
+.conn-status {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  font-size: 0.65rem;
+  color: #ccc;
+}
+.conn-status.off { color: #dc2626; }
+
+@media (max-width: 520px) {
+  .bit-box { width: 48px; padding: 6px 0; }
+  .question-number { font-size: 3rem; }
+  .bits-container { gap: 2px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Join Screen -->
+<div id="screen-join" class="screen active">
+  <h1>指バイナリバトル</h1>
+  <p class="subtitle">10進数→2進数 早押しクイズ</p>
+  <div class="join-form">
+    <input type="text" id="name-input" placeholder="名前を入力" maxlength="20" autofocus>
+    <button class="btn" id="join-btn" onclick="joinGame()">参加</button>
+  </div>
+</div>
+
+<!-- Lobby Screen -->
+<div id="screen-lobby" class="screen">
+  <h1>指バイナリバトル</h1>
+  <p class="lobby-info">参加者を待っています...</p>
+  <ul class="player-list" id="lobby-players"></ul>
+  <button class="btn" id="start-btn" onclick="startGame()" style="display:none">ゲーム開始</button>
+</div>
+
+<!-- Countdown Screen -->
+<div id="screen-countdown" class="screen">
+  <h1>指バイナリバトル</h1>
+  <div style="margin-top: 60px">
+    <div class="countdown-num" id="countdown-num"></div>
+  </div>
+</div>
+
+<!-- Game Screen -->
+<div id="screen-game" class="screen">
+  <div class="round-info">
+    <span id="round-label"></span>
+    <span id="time-label"></span>
+  </div>
+  <div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar"></div></div>
+  <div class="question-number" id="question-number"></div>
+
+  <div class="bits-container" id="bits-container"></div>
+  <div class="submit-hint" id="submit-hint">Enter で送信</div>
+
+  <div class="feedback" id="feedback"></div>
+
+  <div class="scoreboard">
+    <div class="scoreboard-title">SCORE</div>
+    <ul class="score-list" id="score-list"></ul>
+  </div>
+</div>
+
+<!-- Results Screen -->
+<div id="screen-results" class="screen">
+  <h1>ゲーム終了！</h1>
+  <div class="podium" id="podium"></div>
+  <div class="round-history" id="round-history"></div>
+  <button class="btn" onclick="backToLobby()">もう一度遊ぶ</button>
+</div>
+
+<div class="error-toast" id="error-toast"></div>
+<div class="conn-status" id="conn-status">●</div>
+
+<script>
+// --- State ---
+let ws;
+let myId = null;
+let hostId = null;
+let bits = [0,0,0,0,0,0,0,0,0,0];
+let inputEnabled = false;
+let timerInterval = null;
+let timeLeft = 0;
+let timeLimit = 15;
+
+const WEIGHTS = [512, 256, 128, 64, 32, 16, 8, 4, 2, 1];
+const KEYS = ['a','s','d','f','g','h','j','k','l',';'];
+const KEY_LABELS = ['A','S','D','F','G','H','J','K','L',';'];
+
+// --- WebSocket ---
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}`);
+
+  ws.onopen = () => {
+    document.getElementById('conn-status').className = 'conn-status';
+  };
+
+  ws.onclose = () => {
+    document.getElementById('conn-status').className = 'conn-status off';
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    handleServerMessage(msg);
+  };
+}
+
+function sendMsg(data) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(data));
+}
+
+function handleServerMessage(msg) {
+  switch (msg.type) {
+    case 'joined':
+      myId = msg.playerId;
+      hostId = msg.hostId;
+      renderLobby(msg.players);
+      showScreen('lobby');
+      break;
+
+    case 'player-joined':
+      renderLobby(msg.players);
+      break;
+
+    case 'player-left':
+      hostId = msg.hostId;
+      renderLobby(msg.players);
+      break;
+
+    case 'countdown':
+      showScreen('countdown');
+      document.getElementById('countdown-num').textContent = msg.seconds;
+      break;
+
+    case 'round-start':
+      showScreen('game');
+      startRound(msg);
+      break;
+
+    case 'player-answered':
+      showPlayerAnswered(msg);
+      break;
+
+    case 'round-end':
+      showRoundEnd(msg);
+      break;
+
+    case 'game-end':
+      showResults(msg);
+      break;
+
+    case 'back-to-lobby':
+      hostId = msg.hostId;
+      renderLobby(msg.players);
+      showScreen('lobby');
+      break;
+
+    case 'error':
+      showError(msg.message);
+      break;
+  }
+}
+
+// --- Screens ---
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(`screen-${name}`).classList.add('active');
+}
+
+// --- Join ---
+function joinGame() {
+  const name = document.getElementById('name-input').value.trim();
+  if (!name) return;
+  sendMsg({ type: 'join', name });
+}
+
+document.getElementById('name-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') joinGame();
+});
+
+// --- Lobby ---
+function renderLobby(players) {
+  const list = document.getElementById('lobby-players');
+  list.innerHTML = players.map(p =>
+    `<li>${esc(p.name)}${p.id === hostId ? '<span class="host-badge">ホスト</span>' : ''}</li>`
+  ).join('');
+
+  const startBtn = document.getElementById('start-btn');
+  startBtn.style.display = (myId === hostId) ? '' : 'none';
+}
+
+function startGame() {
+  sendMsg({ type: 'start-game' });
+}
+
+// --- Game Round ---
+function startRound(msg) {
+  bits = [0,0,0,0,0,0,0,0,0,0];
+  inputEnabled = true;
+  timeLimit = msg.timeLimit;
+  timeLeft = msg.timeLimit;
+
+  document.getElementById('round-label').textContent = `Round ${msg.round}/${msg.totalRounds}`;
+  document.getElementById('question-number').textContent = msg.number;
+  document.getElementById('feedback').innerHTML = '';
+  document.getElementById('submit-hint').textContent = 'Enter で送信';
+
+  renderBits();
+  updateCurrentValue();
+  startTimerBar();
+}
+
+function renderBits() {
+  const container = document.getElementById('bits-container');
+  let html = '';
+  for (let i = 0; i < 10; i++) {
+    if (i === 5) html += '<div class="hand-gap"></div>';
+    const on = bits[i] === 1;
+    const dis = !inputEnabled;
+    html += `<div class="bit-box${on ? ' on' : ''}${dis ? ' disabled' : ''}" data-idx="${i}" onclick="toggleBit(${i})">
+      <div class="bit-value">${WEIGHTS[i]}</div>
+      <div class="bit-key">${KEY_LABELS[i]}</div>
+      <div class="bit-state">${bits[i]}</div>
+    </div>`;
+  }
+  container.innerHTML = html;
+}
+
+function toggleBit(idx) {
+  if (!inputEnabled) return;
+  bits[idx] = bits[idx] === 0 ? 1 : 0;
+  renderBits();
+  updateCurrentValue();
+}
+
+function updateCurrentValue() {}
+
+function submitAnswer() {
+  if (!inputEnabled) return;
+  const val = bits.reduce((sum, b, i) => sum + b * WEIGHTS[i], 0);
+  sendMsg({ type: 'answer', value: val });
+  inputEnabled = false;
+  renderBits();
+  document.getElementById('submit-hint').textContent = '送信済み';
+}
+
+function showPlayerAnswered(msg) {
+  const fb = document.getElementById('feedback');
+  const mark = msg.correct ? '<span class="ok">○</span>' : '<span class="ng">×</span>';
+  fb.innerHTML += `<div>${mark} ${esc(msg.name)}</div>`;
+}
+
+function showRoundEnd(msg) {
+  inputEnabled = false;
+  clearInterval(timerInterval);
+  renderBits();
+
+  const fb = document.getElementById('feedback');
+  const binary = msg.number.toString(2).padStart(10, '0');
+  if (msg.winnerId) {
+    const time = (msg.winnerTime / 1000).toFixed(2);
+    fb.innerHTML = `<div class="ok">${esc(msg.winnerName)} が ${time}秒 で正解！</div>
+      <div style="font-size:0.78rem;color:#aaa;margin-top:4px">${msg.number} = ${binary}</div>`;
+  } else {
+    fb.innerHTML = `<div class="ng">正解者なし</div>
+      <div style="font-size:0.78rem;color:#aaa;margin-top:4px">${msg.number} = ${binary}</div>`;
+  }
+
+  renderScores(msg.scores, msg.winnerId);
+}
+
+function renderScores(scores, winnerId) {
+  const list = document.getElementById('score-list');
+  list.innerHTML = scores.map(s =>
+    `<li class="${s.id === winnerId ? 'winner' : ''}">
+      <span>${esc(s.name)}</span><span class="pts">${s.score}pt</span>
+    </li>`
+  ).join('');
+}
+
+// --- Timer ---
+function startTimerBar() {
+  clearInterval(timerInterval);
+  const bar = document.getElementById('timer-bar');
+  const label = document.getElementById('time-label');
+  bar.style.width = '100%';
+  bar.classList.remove('warn');
+  timeLeft = timeLimit;
+  label.textContent = `${timeLeft}秒`;
+
+  timerInterval = setInterval(() => {
+    timeLeft -= 0.1;
+    if (timeLeft < 0) timeLeft = 0;
+    const pct = (timeLeft / timeLimit) * 100;
+    bar.style.width = pct + '%';
+    label.textContent = `${Math.ceil(timeLeft)}秒`;
+    if (timeLeft <= 3) bar.classList.add('warn');
+    if (timeLeft <= 0) clearInterval(timerInterval);
+  }, 100);
+}
+
+// --- Results ---
+function showResults(msg) {
+  showScreen('results');
+  const medals = ['🥇', '🥈', '🥉'];
+  const podium = document.getElementById('podium');
+  podium.innerHTML = msg.scores.map((s, i) =>
+    `<div class="podium-item">
+      <span class="rank">${medals[i] || `${i+1}.`}</span>
+      <span class="name">${esc(s.name)}</span>
+      <span class="score">${s.score}pt</span>
+    </div>`
+  ).join('');
+
+  const hist = document.getElementById('round-history');
+  let h = '<div class="round-history-title">ラウンド詳細</div>';
+  msg.rounds.forEach(r => {
+    const binary = r.number.toString(2).padStart(10, '0');
+    const winner = r.winnerName ? `${r.winnerName} (${(r.winnerTime/1000).toFixed(2)}s)` : '---';
+    h += `<div class="round-history-item">R${r.round}: ${String(r.number).padStart(4,' ')} [${binary}] → ${winner}</div>`;
+  });
+  hist.innerHTML = h;
+}
+
+function backToLobby() {
+  showScreen('lobby');
+}
+
+// --- Keyboard ---
+document.addEventListener('keydown', (e) => {
+  // Join screen - Enter
+  if (document.getElementById('screen-join').classList.contains('active')) return;
+
+  const key = e.key.toLowerCase();
+  const idx = KEYS.indexOf(key);
+  if (idx !== -1 && inputEnabled) {
+    e.preventDefault();
+    toggleBit(idx);
+  }
+  if (e.key === 'Enter' && inputEnabled) {
+    e.preventDefault();
+    submitAnswer();
+  }
+});
+
+// --- Util ---
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function showError(message) {
+  const el = document.getElementById('error-toast');
+  el.textContent = message;
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+
+// --- Init ---
+connect();
+</script>
+</body>
+</html>
